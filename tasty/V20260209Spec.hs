@@ -390,7 +390,8 @@ v20260209Tests =
                                        "observation" .= ("Page 1 is a receipt" :: Text),
                                        "startPage" .= (1 :: Int),
                                        "endPage" .= (1 :: Int),
-                                       "fileId" .= ("file_sub_1" :: Text)
+                                       "fileId" .= ("file_sub_1" :: Text),
+                                       "confidence" .= ("high" :: Text)
                                      ]
                                  ]
                           ],
@@ -403,8 +404,13 @@ v20260209Tests =
             case fromJSON splitJson of
               Success sr -> do
                 splitRunId sr @?= "sr_1"
-                (length . splitOutputSplits <$> splitRunOutput sr) @?= Just 1
+                case splitOutputSplits <$> splitRunOutput sr of
+                  Just [seg] -> splitSegmentConfidence seg @?= Just SplitConfidenceHigh
+                  other -> assertFailure ("Expected one split segment, got: " <> show other)
               Error err -> assertFailure ("Failed to decode SplitRun: " <> err)
+            fromJSON (toJSON SplitConfidenceLow) @?= Success SplitConfidenceLow
+            fromJSON (toJSON SplitConfidenceMedium) @?= Success SplitConfidenceMedium
+            fromJSON (toJSON SplitConfidenceHigh) @?= Success SplitConfidenceHigh
 
             let batchJson =
                   Aeson.object

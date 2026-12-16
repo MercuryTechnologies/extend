@@ -4,6 +4,7 @@ module Extend.V20260209.Split
     SplitterRef (..),
     SplitterSummary (..),
     SplitterVersionSummary (..),
+    SplitConfidence (..),
     SplitSegment (..),
     SplitOutput (..),
     SplitRequest (..),
@@ -25,6 +26,7 @@ module Extend.V20260209.Split
   )
 where
 
+import Data.Aeson (withText)
 import qualified Data.Aeson as Aeson
 import Data.Proxy (Proxy (..))
 import Extend.Prelude
@@ -114,6 +116,26 @@ instance ToJSON SplitterVersionSummary where
         "createdBy" .= splitterVersionSummaryCreatedBy
       ]
 
+-- | Confidence bucket returned when split confidence scoring is enabled.
+data SplitConfidence
+  = SplitConfidenceLow
+  | SplitConfidenceMedium
+  | SplitConfidenceHigh
+  deriving stock (Show, Eq, Generic)
+
+instance FromJSON SplitConfidence where
+  parseJSON = withText "SplitConfidence" $ \case
+    "low" -> pure SplitConfidenceLow
+    "medium" -> pure SplitConfidenceMedium
+    "high" -> pure SplitConfidenceHigh
+    other -> fail ("Unknown SplitConfidence: " <> unpack other)
+
+instance ToJSON SplitConfidence where
+  toJSON = \case
+    SplitConfidenceLow -> String "low"
+    SplitConfidenceMedium -> String "medium"
+    SplitConfidenceHigh -> String "high"
+
 -- | Single split segment produced by a split run.
 data SplitSegment = SplitSegment
   { splitSegmentId :: Text,
@@ -125,7 +147,7 @@ data SplitSegment = SplitSegment
     splitSegmentEndPage :: Int,
     splitSegmentName :: Maybe Text,
     splitSegmentFileId :: Text,
-    splitSegmentConfidence :: Maybe Scientific
+    splitSegmentConfidence :: Maybe SplitConfidence
   }
   deriving stock (Show, Eq, Generic)
 
