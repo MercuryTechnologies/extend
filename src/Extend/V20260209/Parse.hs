@@ -27,15 +27,15 @@ import Data.Proxy (Proxy (..))
 import Extend.Prelude
 import Extend.V20260209.Common
 
--- | Response delivery mode for parse results (@inline@ or @url@).
+-- | Response delivery mode for parse results (@json@ or @url@).
 data ParseResponseType
-  = ParseResponseInline
+  = ParseResponseJson
   | ParseResponseUrl
   deriving stock (Show, Eq, Generic)
 
 instance ToHttpApiData ParseResponseType where
   toUrlPiece = \case
-    ParseResponseInline -> "inline"
+    ParseResponseJson -> "json"
     ParseResponseUrl -> "url"
 
 -- | Request payload for @POST /parse@ (sync) and @POST /parse_runs@ (async).

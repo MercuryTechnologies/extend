@@ -4,6 +4,7 @@ module Extend.V20260209.Extract
     ExtractorRef (..),
     ExtractorSummary (..),
     ExtractorVersionSummary (..),
+    ExtractionFieldResult (..),
     ExtractOutput (..),
     ExtractRequest (..),
     CreateExtractRunRequest (..),
@@ -25,6 +26,8 @@ module Extend.V20260209.Extract
 where
 
 import qualified Data.Aeson as Aeson
+import qualified Data.Aeson.Key as Key
+import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Proxy (Proxy (..))
 import Extend.Prelude
 import Extend.V20260209.Common
@@ -113,24 +116,82 @@ instance ToJSON ExtractorVersionSummary where
         "createdBy" .= extractorVersionSummaryCreatedBy
       ]
 
--- | Structured extraction output containing extracted values and field metadata (citations, confidence).
-data ExtractOutput = ExtractOutput
-  { extractOutputValue :: Value,
-    extractOutputMetadata :: Maybe Value
+-- | Single field result in a legacy fields-array extraction output.
+data ExtractionFieldResult = ExtractionFieldResult
+  { extractionFieldResultId :: Text,
+    extractionFieldResultType :: Text,
+    extractionFieldResultValue :: Maybe Value,
+    extractionFieldResultConfidence :: Maybe Double,
+    extractionFieldResultSchema :: Maybe [Value],
+    extractionFieldResultInsights :: Maybe [Value],
+    extractionFieldResultReferences :: [Value],
+    extractionFieldResultEnum :: Maybe [Value]
   }
   deriving stock (Show, Eq, Generic)
 
+instance FromJSON ExtractionFieldResult where
+  parseJSON = withObject "ExtractionFieldResult" $ \v ->
+    ExtractionFieldResult
+      <$> v .: "id"
+      <*> v .: "type"
+      <*> v .:? "value"
+      <*> v .:? "confidence"
+      <*> v .:? "schema"
+      <*> v .:? "insights"
+      <*> v .: "references"
+      <*> v .:? "enum"
+
+instance ToJSON ExtractionFieldResult where
+  toJSON ExtractionFieldResult {..} =
+    Aeson.object $
+      [ "id" .= extractionFieldResultId,
+        "type" .= extractionFieldResultType,
+        "value" .= extractionFieldResultValue,
+        "references" .= extractionFieldResultReferences
+      ]
+        <> catMaybes
+          [ ("confidence" .=) <$> extractionFieldResultConfidence,
+            ("schema" .=) <$> extractionFieldResultSchema,
+            ("insights" .=) <$> extractionFieldResultInsights,
+            ("enum" .=) <$> extractionFieldResultEnum
+          ]
+
+-- | Extraction output supporting both the JSON-schema shape (@{value, metadata}@)
+-- and the legacy fields-array map (@{fieldName: ExtractionFieldResult}@).
+data ExtractOutput
+  = ExtractOutputJson
+      { extractOutputValue :: Value,
+        extractOutputMetadata :: Maybe Value
+      }
+  | ExtractOutputLegacy
+      { extractOutputFields :: Map Text ExtractionFieldResult
+      }
+  deriving stock (Show, Eq, Generic)
+
 instance FromJSON ExtractOutput where
-  parseJSON = withObject "ExtractOutput" $ \v ->
-    ExtractOutput
-      <$> v .: "value"
-      <*> v .:? "metadata"
+  parseJSON val = withObject "ExtractOutput" parseOutput val
+    where
+      parseOutput obj
+        | KeyMap.null obj = pure (ExtractOutputLegacy mempty)
+        | otherwise =
+            (ExtractOutputLegacy <$> parseJSON val)
+              <|> parseJsonOutput obj
+      parseJsonOutput obj = do
+        let keys = Key.toText <$> KeyMap.keys obj
+        if all (`elem` (["value", "metadata"] :: [Text])) keys
+          then
+            ExtractOutputJson
+              <$> obj .: "value"
+              <*> obj .:? "metadata"
+          else fail "ExtractOutput must be either {value, metadata} or a legacy ExtractionFieldResult map"
 
 instance ToJSON ExtractOutput where
-  toJSON ExtractOutput {..} =
-    Aeson.object $
-      ["value" .= extractOutputValue]
-        <> catMaybes [("metadata" .=) <$> extractOutputMetadata]
+  toJSON = \case
+    ExtractOutputJson {..} ->
+      Aeson.object $
+        ["value" .= extractOutputValue]
+          <> catMaybes [("metadata" .=) <$> extractOutputMetadata]
+    ExtractOutputLegacy {..} -> toJSON extractOutputFields
 
 -- | Request payload for synchronous extraction (@POST /extract@).
 data ExtractRequest = ExtractRequest

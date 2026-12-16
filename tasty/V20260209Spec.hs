@@ -13,6 +13,7 @@ import Network.HTTP.Types.Method (methodPost)
 import Servant.Client (BaseUrl (..), Scheme (..))
 import Test.Tasty
 import Test.Tasty.HUnit
+import Web.HttpApiData (toUrlPiece)
 
 v20260209Tests :: TestTree
 v20260209Tests =
@@ -266,6 +267,55 @@ v20260209Tests =
                       Just out -> length (parseRunOutputChunks out) @?= 1
                       Nothing -> assertFailure "Expected ParseRunOutput"
                   Error err -> assertFailure ("Failed to decode ParseRun: " <> err),
+          testCase "ParseResponseType encodes to json and url query values" $ do
+            toUrlPiece ParseResponseJson @?= "json"
+            toUrlPiece ParseResponseUrl @?= "url",
+          testCase "ExtractOutput decodes both JSON-schema and legacy field-map variants" $ do
+            let jsonOut =
+                  Aeson.object
+                    [ "value" .= Aeson.object ["total" .= ("12.34" :: Text)],
+                      "metadata" .= Aeson.object []
+                    ]
+            case fromJSON jsonOut of
+              Success (ExtractOutputJson val mMeta) -> do
+                val @?= Aeson.object ["total" .= ("12.34" :: Text)]
+                mMeta @?= Just (Aeson.object [])
+              other -> assertFailure ("Expected ExtractOutputJson, got: " <> show other)
+
+            let legacyField =
+                  Aeson.object
+                    [ "id" .= ("field_total" :: Text),
+                      "type" .= ("string" :: Text),
+                      "value" .= ("12.34" :: Text),
+                      "confidence" .= (0.95 :: Double),
+                      "references" .= ([] :: [Value])
+                    ]
+                legacyRunJson =
+                  Aeson.object
+                    [ "object" .= ("extract_run" :: Text),
+                      "id" .= ("er_legacy" :: Text),
+                      "status" .= ("PROCESSED" :: Text),
+                      "output" .= Aeson.object ["total" .= legacyField],
+                      "initialOutput" .= Aeson.object ["value" .= legacyField],
+                      "reviewedOutput" .= Aeson.object ["total" .= legacyField],
+                      "reviewed" .= True,
+                      "edited" .= False,
+                      "dashboardUrl" .= ("https://dashboard.extend.ai/extract/er_legacy" :: Text),
+                      "createdAt" .= ("2026-02-09T12:00:00Z" :: Text),
+                      "updatedAt" .= ("2026-02-09T12:00:00Z" :: Text)
+                    ]
+            case fromJSON legacyRunJson of
+              Success er -> do
+                case extractRunOutput er of
+                  Just (ExtractOutputLegacy fields) -> Map.member "total" fields @?= True
+                  other -> assertFailure ("Expected ExtractOutputLegacy output, got: " <> show other)
+                case extractRunInitialOutput er of
+                  Just (ExtractOutputLegacy fields) -> Map.member "value" fields @?= True
+                  other -> assertFailure ("Expected ExtractOutputLegacy initialOutput, got: " <> show other)
+                case extractRunReviewedOutput er of
+                  Just (ExtractOutputLegacy fields) -> Map.member "total" fields @?= True
+                  other -> assertFailure ("Expected ExtractOutputLegacy reviewedOutput, got: " <> show other)
+              Error err -> assertFailure ("Failed to decode legacy ExtractRun: " <> err),
           testCase "ExtractRequest JSON round trip with overrideConfig" $
             let req =
                   ExtractRequest
