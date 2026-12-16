@@ -16,6 +16,7 @@ module Extend.Prelude
     module GHC.Generics,
     module Servant.API,
     module Servant.Client,
+    module Web.HttpApiData,
     Bool (..),
     Double,
     Either (..),
@@ -44,6 +45,7 @@ module Extend.Prelude
     -- * API version
     ApiVersion (..),
     defaultApiVersion,
+    apiVersion20260209,
   )
 where
 
@@ -74,8 +76,10 @@ import GHC.Generics (Generic)
 import Servant.API
   ( Accept,
     Capture,
+    Delete,
     EmptyAPI,
     Get,
+    Header,
     Header',
     JSON,
     NoContent,
@@ -89,6 +93,7 @@ import Servant.API
     (:>),
   )
 import Servant.Client (ClientEnv, ClientM, client)
+import Web.HttpApiData (FromHttpApiData (..), ToHttpApiData (..))
 import Prelude
   ( Applicative (..),
     Bool (..),
@@ -121,6 +126,10 @@ newtype ApiToken = ApiToken {unApiToken :: Text}
 newtype ApiVersion = ApiVersion {unApiVersion :: Text}
   deriving (Show, Eq)
 
--- | Default API version - 2025-04-21
+-- | Default API version for 'Extend.V1' - 2025-04-21
 defaultApiVersion :: ApiVersion
 defaultApiVersion = ApiVersion "2025-04-21"
+
+-- | API version for 'Extend.V20260209' - 2026-02-09
+apiVersion20260209 :: ApiVersion
+apiVersion20260209 = ApiVersion "2026-02-09"

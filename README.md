@@ -15,7 +15,56 @@ build-depends:
     extend-ai
 ```
 
-## Usage
+## API Versions
+
+- **`Extend.V20260209`** (recommended): Extend API `2026-02-09` — flat resource responses, multipart `POST /files/upload?convertToPdf=true`, `GET /files/{id}` with `presignedUrl`, Workflows, Parse, Extract, Classify, Split, Batch Runs, optional `x-extend-workspace-id`, and structured `ApiError`.
+- **`Extend.V1`** (legacy): Extend API `2025-04-21` — preserved untouched for backward compatibility.
+
+## Usage (`2026-02-09`)
+
+```haskell
+import Extend.V20260209
+import Servant.Client (runClientM)
+
+main :: IO ()
+main = do
+  env <- getClientEnv "api.extend.ai"
+  let token = ApiToken "your-api-key"
+
+  -- Upload an HTML email body and have Extend convert it to PDF
+  Right uploaded <- runClientM
+    ( uploadFile token apiVersion20260209 Nothing UploadFileRequest
+        { uploadFileName = "email.html"
+        , uploadFileContents = "<html><body>Receipt</body></html>"
+        , uploadFileContentType = Just "text/html"
+        , uploadFilePassword = Nothing
+        , uploadFileConvertToPdf = Just True
+        }
+    )
+    env
+
+  -- Fetch the 15-minute presignedUrl for the converted PDF
+  Right fileWithUrl <- runClientM
+    (getFile token apiVersion20260209 Nothing (fileId uploaded) Nothing Nothing Nothing)
+    env
+
+  -- Run a workflow directly against the uploaded Extend file ID
+  Right run <- runClientM
+    ( createWorkflowRun token apiVersion20260209 Nothing CreateWorkflowRunRequest
+        { createWorkflowRunWorkflow = WorkflowReference "workflow_abc" Nothing
+        , createWorkflowRunFile = Just (FileInputId (fileId uploaded))
+        , createWorkflowRunPackage = Nothing
+        , createWorkflowRunOutputs = Nothing
+        , createWorkflowRunPriority = Nothing
+        , createWorkflowRunMetadata = Nothing
+        , createWorkflowRunSecrets = Nothing
+        }
+    )
+    env
+  print (filePresignedUrl fileWithUrl, workflowRunId run)
+```
+
+## Usage (Legacy `Extend.V1` / `2025-04-21`)
 
 ### Authentication
 

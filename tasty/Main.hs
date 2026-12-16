@@ -15,6 +15,7 @@ import qualified Extend.V1.Processors as P
 import qualified Extend.V1.Workflows as W
 import Test.Tasty
 import Test.Tasty.HUnit
+import V20260209Spec (v20260209Tests)
 
 main :: IO ()
 main = defaultMain tests
@@ -1179,5 +1180,6 @@ tests =
              in case fromJSON json of
                   Success r -> r @?= response
                   Error err -> assertFailure $ "Round trip failed: " ++ err
-        ]
+        ],
+      v20260209Tests
     ]
