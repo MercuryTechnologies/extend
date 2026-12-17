@@ -1,6 +1,6 @@
 cabal-version:      2.4
 name:               extend-ai
-version:            1.0.0
+version:            1.1.0
 synopsis:           Servant bindings to Extend AI
 description:        This package provides comprehensive and type-safe bindings
                     to Extend AI, providing both a Servant interface and
@@ -8,8 +8,8 @@ description:        This package provides comprehensive and type-safe bindings
                     .
                     Read the @README@ below for a fully worked usage example.
                     .
-                    Otherwise, browse the "Extend.V1" module, which is the
-                    intended package entrypoint.
+                    Browse "Extend.V20260209" for the @2026-02-09@ API, or
+                    "Extend.V1" for legacy @2025-04-21@ bindings.
 license:            BSD-3-Clause
 license-file:       LICENSE
 author:             Mercury Technologies
@@ -27,11 +27,14 @@ library
                       , http-api-data
                       , http-client
                       , http-client-tls
+                      , http-types
                       , scientific
                       , servant
                       , servant-client
+                      , servant-client-core
                       , text
                       , time
+                      , transformers
                       , vector
     exposed-modules:    Extend.V1
                       , Extend.V1.Workflows
@@ -39,6 +42,15 @@ library
                       , Extend.V1.Processors
                       , Extend.V1.Error
                       , Extend.V1.Common
+                      , Extend.V20260209
+                      , Extend.V20260209.Common
+                      , Extend.V20260209.Error
+                      , Extend.V20260209.Files
+                      , Extend.V20260209.Workflows
+                      , Extend.V20260209.Parse
+                      , Extend.V20260209.Extract
+                      , Extend.V20260209.Classify
+                      , Extend.V20260209.Split
     other-modules:      Extend.Prelude
     default-extensions: BlockArguments
                       , DataKinds
@@ -62,6 +74,7 @@ test-suite tasty
     type:             exitcode-stdio-1.0
     hs-source-dirs:   tasty
     main-is:          Main.hs
+    other-modules:    V20260209Spec
     build-depends:    base
                     , extend-ai
                     , tasty
@@ -69,9 +82,14 @@ test-suite tasty
                     , text
                     , vector
                     , aeson
+                    , bytestring
+                    , containers
+                    , http-api-data
                     , servant-client
                     , http-client
                     , http-client-tls
+                    , http-types
+                    , scientific
                     , time
     ghc-options:      -Wall
 
@@ -88,4 +106,4 @@ executable extend-example
                     , http-client-tls
                     , optparse-applicative
                     , bytestring
-    ghc-options:      -Wall 
+    ghc-options:      -Wall
